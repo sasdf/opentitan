@@ -53,7 +53,6 @@ const COMBO_PINS_KEY0_HIGH: u8 = 1;
 const EC_RST_FLASH_WP_HIGH: u8 = 0x3;
 const EC_RST_PIN: &str = "IOR8";
 
-const EC_RST_COMBO_PULSE_WIDTH_USEC: u64 = 100_000; // Set on the device.
 const EC_RST_STRETCH_PULSE_WIDTH_USEC: u64 = 200_000; // Set on the device.
 const EC_RST_PULE_WIDTH_MARGIN_USEC: u64 = 5_000;
 
@@ -166,7 +165,7 @@ fn chip_sw_sysrst_ctrl_input(params: &Params) -> Result<()> {
     params.transport.gpio_pin(EC_RST_PIN)?.write(true)?;
     // We expect OT to pulse EC for a while, so wait with some margin.
     std::thread::sleep(
-        Duration::from_micros(EC_RST_COMBO_PULSE_WIDTH_USEC) + Duration::from_millis(100),
+        Duration::from_micros(EC_RST_STRETCH_PULSE_WIDTH_USEC) + Duration::from_millis(100),
     );
     // Stop monitoring.
     let events = gpio_mon.read(false)?;

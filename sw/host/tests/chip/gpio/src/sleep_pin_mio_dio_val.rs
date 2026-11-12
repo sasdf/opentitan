@@ -104,6 +104,7 @@ fn sleep_pin_mio_dio_test(opts: &Opts, transport: &TransportWrapper) -> Result<(
     }
 
     UartConsole::wait_for(&*uart, r"Going to sleep", opts.timeout)?;
+    std::thread::sleep(Duration::from_millis(100));
 
     for (index, pad) in MIO_PADS.iter().enumerate() {
         if is_valid_pad(pad, interface) {

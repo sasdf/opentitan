@@ -66,6 +66,7 @@ fn sleep_pin_retention_test(opts: &Opts, transport: &TransportWrapper) -> Result
 
         UartConsole::wait_for(&*uart, r"Entering low power mode.", opts.timeout)?;
         log::info!("Detected device entering low power mode");
+        std::thread::sleep(Duration::from_millis(100));
 
         let pin_values = read_pins(transport, GPIO_PINS)?;
         log::info!("Read GPIO value 0x{:x}", pin_values);
@@ -96,6 +97,7 @@ fn sleep_pin_retention_test(opts: &Opts, transport: &TransportWrapper) -> Result
         );
 
         transport.gpio_pin(SYNC_PIN)?.write(true)?; // Signal OK to finish this round now.
+        std::thread::sleep(Duration::from_millis(100));
     }
 
     Ok(())
