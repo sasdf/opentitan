@@ -3173,7 +3173,13 @@ opentitan_test(
     name = "pwm_smoketest",
     srcs = ["pwm_smoketest.c"],
     exec_env = dicts.add(
-        EARLGREY_TEST_ENVS,
+        dicts.omit(
+            EARLGREY_TEST_ENVS,
+            [
+                "//hw/top_earlgrey:sim_qemu_rom_with_fake_keys",
+                "//hw/top_earlgrey:sim_qemu_sival_rom_ext",
+            ],
+        ),
         EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,
         {
             "//hw/top_earlgrey:silicon_owner_sival_rom_ext": None,
@@ -3181,10 +3187,6 @@ opentitan_test(
         },
     ),
     fpga = fpga_params(
-        test_cmd = "{firmware:elf}",
-        test_harness = "//sw/host/tests/chip/pwm_smoketest",
-    ),
-    qemu = qemu_params(
         test_cmd = "{firmware:elf}",
         test_harness = "//sw/host/tests/chip/pwm_smoketest",
     ),
@@ -4244,20 +4246,12 @@ opentitan_test(
         EARLGREY_CW340_TEST_ENVS,
         EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,
         {
+            # QEMU does not support bitbanging SPI.
             "//hw/top_earlgrey:fpga_cw310_sival_rom_ext": None,
-            "//hw/top_earlgrey:sim_qemu_rom_with_fake_keys": None,
-            "//hw/top_earlgrey:sim_qemu_sival_rom_ext": None,
         },
     ),
     fpga = fpga_params(
         test_cmd = "{firmware:elf}",
-        test_harness = "//sw/host/tests/chip/spi_device:spi_host_config_test",
-    ),
-    qemu = qemu_params(
-        test_cmd = """
-            --bootstrap="{firmware}"
-            "{firmware:elf}"
-        """,
         test_harness = "//sw/host/tests/chip/spi_device:spi_host_config_test",
     ),
     silicon = silicon_params(
@@ -6850,16 +6844,11 @@ opentitan_test(
     exec_env = dicts.add(
         EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,
         {
+            # QEMU does not support bitbanging I2C.
             "//hw/top_earlgrey:fpga_cw310_sival": None,
-            "//hw/top_earlgrey:sim_qemu_rom_with_fake_keys": None,
-            "//hw/top_earlgrey:sim_qemu_sival_rom_ext": None,
         },
     ),
     fpga = fpga_params(
-        test_cmd = "{firmware:elf}",
-        test_harness = "//sw/host/tests/chip/i2c_host_override",
-    ),
-    qemu = qemu_params(
         test_cmd = "{firmware:elf}",
         test_harness = "//sw/host/tests/chip/i2c_host_override",
     ),
@@ -6910,6 +6899,47 @@ opentitan_test(
     silicon = silicon_params(
         test_cmd = """
             --bootstrap="{firmware}"
+        """,
+        test_harness = "//sw/host/tests/chip/i2c_target",
+    ),
+    deps = [
+        "//sw/device/lib/arch:device",
+        "//sw/device/lib/dif:gpio",
+        "//sw/device/lib/dif:i2c",
+        "//sw/device/lib/dif:pinmux",
+        "//sw/device/lib/dif:pwrmgr",
+        "//sw/device/lib/dif:rv_plic",
+        "//sw/device/lib/testing:i2c_testutils",
+        "//sw/device/lib/testing:isr_testutils",
+        "//sw/device/lib/testing:pwrmgr_testutils",
+        "//sw/device/lib/testing:rv_plic_testutils",
+        "//sw/device/lib/testing/json:command",
+        "//sw/device/lib/testing/json:i2c_target",
+        "//sw/device/lib/testing/test_framework:ottf_main",
+        "//sw/device/lib/testing/test_framework:ujson_ottf",
+    ],
+)
+
+opentitan_test(
+    name = "i2c_target_bitbang_test",
+    srcs = [
+        "i2c_target_test.c",
+    ],
+    exec_env = dicts.add(
+        EARLGREY_SILICON_OWNER_ROM_EXT_ENVS,
+        {
+            # QEMU does not support bitbanging I2C.
+            "//hw/top_earlgrey:fpga_cw310_sival": None,
+        },
+    ),
+    fpga = fpga_params(
+        test_cmd = "--bitbang",
+        test_harness = "//sw/host/tests/chip/i2c_target",
+    ),
+    silicon = silicon_params(
+        test_cmd = """
+            --bootstrap="{firmware}"
+            --bitbang
         """,
         test_harness = "//sw/host/tests/chip/i2c_target",
     ),

@@ -34,6 +34,10 @@ struct Opts {
     /// Name of the debugger's I2C interface.
     #[arg(long, default_value = "TPM")]
     i2c: String,
+
+    /// Run only the GPIO-bitbanging sub-tests instead of the hardware I2C sub-tests.
+    #[arg(long, default_value_t = false)]
+    bitbang: bool,
 }
 
 // A data pattern to send across the I2C bus:
@@ -309,49 +313,45 @@ fn main() -> Result<()> {
     UartConsole::wait_for(&*uart, r"Running [^\r\n]*", opts.timeout)?;
     uart.clear_rx_buffer()?;
 
-    for i2c_instance in 0..3 {
-        execute_test!(test_set_target_address, &opts, &transport, i2c_instance);
-        execute_test!(test_read_transaction, &opts, &transport, 0x33);
-        execute_test!(test_read_transaction, &opts, &transport, 0x70);
-        execute_test!(test_read_transaction, &opts, &transport, 0x71);
-        execute_test!(test_read_transaction, &opts, &transport, 0x72);
-        execute_test!(test_clock_stretching, &opts, &transport, 0x72);
-        execute_test!(test_read_transaction, &opts, &transport, 0x73);
-        execute_test!(test_write_transaction, &opts, &transport, 0x33);
-        execute_test!(test_write_transaction_slow, &opts, &transport, 0x33);
-    }
-    execute_test!(test_wakeup_normal_sleep, &opts, &transport, 0x33);
-    execute_test!(test_wakeup_deep_sleep, &opts, &transport, 0x33, 0);
-
-    transport.pin_strapping("RESET")?.apply()?;
-    transport.pin_strapping("RESET")?.remove()?;
-    UartConsole::wait_for(&*uart, r"Running [^\r\n]*", opts.timeout)?;
-
-    // The hyperdebug board does not like that pins mode are constantly changed,
-    // so this commit separate the sub-tests that use the hyperdebug i2c from
-    // the ones that do gpio bitbanging in order the make the test more
-    // reliable.
-
-    let gpio_pins = transport.gpio_pins(&["IOA7", "IOA8"].map(|s| s.to_string()))?;
-    for pin in &gpio_pins {
-        pin.set_mode(PinMode::OpenDrain)?;
-    }
-    for i2c_instance in 0..3 {
-        execute_test!(test_set_target_address, &opts, &transport, i2c_instance);
-        execute_test!(
-            test_write_repeated_start,
-            &opts,
-            &transport,
-            0x33,
-            &gpio_pins
-        );
-        execute_test!(
-            test_write_read_repeated_start,
-            &opts,
-            &transport,
-            0x33,
-            &gpio_pins
-        );
+    if !opts.bitbang {
+        for i2c_instance in 0..3 {
+            execute_test!(test_set_target_address, &opts, &transport, i2c_instance);
+            execute_test!(test_read_transaction, &opts, &transport, 0x33);
+            execute_test!(test_read_transaction, &opts, &transport, 0x70);
+            execute_test!(test_read_transaction, &opts, &transport, 0x71);
+            execute_test!(test_read_transaction, &opts, &transport, 0x72);
+            execute_test!(test_clock_stretching, &opts, &transport, 0x72);
+            execute_test!(test_read_transaction, &opts, &transport, 0x73);
+            execute_test!(test_write_transaction, &opts, &transport, 0x33);
+            execute_test!(test_write_transaction_slow, &opts, &transport, 0x33);
+        }
+        execute_test!(test_wakeup_normal_sleep, &opts, &transport, 0x33);
+        execute_test!(test_wakeup_deep_sleep, &opts, &transport, 0x33, 0);
+    } else {
+        // The hyperdebug board does not like that pins mode are constantly changed,
+        // so separate the sub-tests that use the hyperdebug i2c from the ones
+        // that do gpio bitbanging in order to make the test more reliable.
+        let gpio_pins = transport.gpio_pins(&["IOA7", "IOA8"].map(|s| s.to_string()))?;
+        for pin in &gpio_pins {
+            pin.set_mode(PinMode::OpenDrain)?;
+        }
+        for i2c_instance in 0..3 {
+            execute_test!(test_set_target_address, &opts, &transport, i2c_instance);
+            execute_test!(
+                test_write_repeated_start,
+                &opts,
+                &transport,
+                0x33,
+                &gpio_pins
+            );
+            execute_test!(
+                test_write_read_repeated_start,
+                &opts,
+                &transport,
+                0x33,
+                &gpio_pins
+            );
+        }
     }
     Ok(())
 }
